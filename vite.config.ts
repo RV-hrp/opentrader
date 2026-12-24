@@ -23,6 +23,14 @@ const webShims = [
   { find: /^@tauri-apps\/api\/event$/, replacement: fileURLToPath(new URL("./src/web/tauri-event.ts", import.meta.url)) },
   { find: /^@tauri-apps\/plugin-opener$/, replacement: fileURLToPath(new URL("./src/web/tauri-opener.ts", import.meta.url)) },
 ];
+// Demo build (`--mode demo`): same as web but all commands return sample data,
+// no server or network connection required.
+const demoShims = [
+  { find: /^@tauri-apps\/api\/core$/, replacement: fileURLToPath(new URL("./src/web/tauri-core-demo.ts", import.meta.url)) },
+  { find: /^@tauri-apps\/api\/event$/, replacement: fileURLToPath(new URL("./src/web/tauri-event-demo.ts", import.meta.url)) },
+  { find: /^@tauri-apps\/plugin-opener$/, replacement: fileURLToPath(new URL("./src/web/tauri-opener.ts", import.meta.url)) },
+];
+const DEMO = (mode: string) => mode === "demo";
 // Community website (`--mode community`, src/community-site): the Community
 // panel alone, full width, served by deploy/community. No desktop bridge and
 // no app server: the bindings, the dialogs and the opener are stand-ins.
@@ -119,7 +127,7 @@ export default defineConfig(async ({ mode }: { mode: string }) => ({
     alias: [
       { find: /^lightweight-charts-drawing\/core/, replacement: drawingCore },
       { find: /^lightweight-charts-drawing\/runtime/, replacement: drawingRuntime },
-      ...(mode === "web" ? webShims : []),
+      ...(mode === "web" ? webShims : DEMO(mode) ? demoShims : []),
       ...(COMMUNITY(mode) ? communityShims : []),
     ],
   },
@@ -129,7 +137,9 @@ export default defineConfig(async ({ mode }: { mode: string }) => ({
     reportCompressedSize: false,
     ...(mode === "web"
       ? { outDir: "dist-web" }
-      : COMMUNITY(mode)
+      : DEMO(mode)
+        ? { outDir: "dist-demo" }
+        : COMMUNITY(mode)
         ? { outDir: fileURLToPath(new URL("./deploy/community/site", import.meta.url)), emptyOutDir: true }
         : {}),
   },
@@ -144,7 +154,7 @@ export default defineConfig(async ({ mode }: { mode: string }) => ({
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   clearScreen: false,
   server: {
-    port: mode === "web" ? 1430 : COMMUNITY(mode) ? 1450 : 1420,
+    port: mode === "web" ? 1430 : DEMO(mode) ? 1431 : COMMUNITY(mode) ? 1450 : 1420,
     strictPort: true,
     host: host || false,
     hmr: host
@@ -160,7 +170,7 @@ export default defineConfig(async ({ mode }: { mode: string }) => ({
       // them makes the dev server crawl and reload.
       ignored: ["**/src-tauri/**", "**/.tmp/**", "**/.claude/**", "**/.playwright-mcp/**", "**/deploy/**", "**/docs/**"],
     },
-    proxy: mode === "web" ? { "/api": { target: webServer, ws: true } } : undefined,
+    proxy: mode === "web" ? { "/api": { target: webServer, ws: true } } : DEMO(mode) ? undefined : undefined,
     fs: {
       // @ts-expect-error process is a nodejs global
       allow: [searchForWorkspaceRoot(process.cwd()), drawingCore, drawingRuntime],
